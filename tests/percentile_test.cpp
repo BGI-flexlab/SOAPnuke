@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 
 #include "gc.h"
@@ -88,5 +89,9 @@ int main() {
 	large_cumulative[40] = 2ULL;
 	ok = check_result({"large-cumulative", 2147483649ULL, 10, 10, 10, 10, 10, 10},
 		cal_quar_from_array(large_cumulative, 40)) && ok;
+	uint64_t near_u64_max[41] = {};
+	near_u64_max[1] = std::numeric_limits<uint64_t>::max() - 1;
+	ok = check_result({"near-u64-max", std::numeric_limits<uint64_t>::max() - 1,
+		1, 1, 1, 1, 1, 1}, cal_quar_from_array(near_u64_max, 40)) && ok;
 	return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
