@@ -70,10 +70,10 @@ quartile_result cal_quar_from_array(uint64_t data[], int len)
 	// cout<<len<<"\there"<<endl;
 	quartile_result return_value;
 	unsigned long long total_num(0);
-	int data_num(0);
+	uint64_t data_num(0);
 	for (int i = 0; i <= len; i++)
 	{
-		total_num += i * data[i];
+		total_num += static_cast<uint64_t>(i) * data[i];
 		data_num += data[i];
 	}
 	if (data_num == 0)
@@ -84,12 +84,12 @@ quartile_result cal_quar_from_array(uint64_t data[], int len)
 	{
 		return_value.mean = total_num / data_num;
 	}
-	int lower_pos = data_num / 4;
-	int upper_pos = data_num * 3 / 4;
-	int first10_pos = data_num / 10;
-	int last10_pos = data_num * 9 / 10;
-	int median_pos = data_num / 2;
-	int last_cur_pos(0), cur_pos(0);
+	uint64_t lower_pos = data_num / 4;
+	uint64_t upper_pos = (data_num / 4) * 3 + ((data_num % 4) * 3) / 4;
+	uint64_t first10_pos = data_num / 10;
+	uint64_t last10_pos = (data_num / 10) * 9 + ((data_num % 10) * 9) / 10;
+	uint64_t median_pos = data_num / 2;
+	uint64_t last_cur_pos(0), cur_pos(0);
 	for (int i = 0; i <= len; i++)
 	{
 		cur_pos += data[i];

@@ -920,7 +920,7 @@ void printModule()
 {
 	cout << endl;
 	cout << "Program: SOAPnuke\n";
-	cout << "Version: " << PACKAGEVERSION << "." << MINORVERSION << endl;
+	cout << "Version: " << PACKAGEVERSION << "." << MINORVERSION << VERSION_SUFFIX << endl;
 	cout << "Contact: GongChun<gongchun@genomics.cn>  ChenYuXin<chenyuxin@genomics.cn>" << endl;
 	cout << "Command:\n";
 	cout << "         filter        preprocessing normal Fastq files\n";
@@ -1151,7 +1151,7 @@ void printUsage(string c_module)
 
 void printVersion()
 {
-	cerr << "SOAPnuke filter tools version " << PACKAGEVERSION << "." << MINORVERSION << "\n";
+	cerr << "SOAPnuke filter tools version " << PACKAGEVERSION << "." << MINORVERSION << VERSION_SUFFIX << "\n";
 	exit(1);
 }
 
