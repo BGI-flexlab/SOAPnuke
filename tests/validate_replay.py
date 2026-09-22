@@ -14,6 +14,8 @@ def main():
 		}
 	with open(sys.argv[2], newline="") as stream:
 		expected_rows = list(csv.DictReader(stream, delimiter="\t"))
+	if len(expected_rows) != 600:
+		raise SystemExit("expected exactly 600 saved full-WGS quality rows")
 	fields = ("mean", "median", "lower_quartile", "upper_quartile", "p10", "p90")
 	failures = []
 	for expected in expected_rows:
@@ -25,7 +27,7 @@ def main():
 		for field in fields:
 			if Decimal(actual[field]) != Decimal(expected["expected_" + field]):
 				failures.append((key, field, actual[field], expected["expected_" + field]))
-	if len(actual_rows) != len(expected_rows) or failures:
+	if len(actual_rows) != 600 or len(actual_rows) != len(expected_rows) or failures:
 		print("rows=%d expected=%d failures=%d FAIL" %
 			(len(actual_rows), len(expected_rows), len(failures)))
 		for failure in failures[:10]:
