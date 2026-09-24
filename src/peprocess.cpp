@@ -384,9 +384,9 @@ void peProcess::print_stat()
 	of_general_stat << "Total number of reads\t" << setprecision(15) << gv.raw1_stat.gs.reads_number << " (100.00%)\t" << gv.clean1_stat.gs.reads_number << " (100.00%)\t" << gv.raw2_stat.gs.reads_number << " (100.00%)\t" << gv.clean2_stat.gs.reads_number << " (100.00%)" << endl;
 	of_general_stat << "Number of filtered reads\t" << total_filter_fq1_num << " (" << filter_r1_ratio << "%)\t-\t" << total_filter_fq1_num << " (" << filter_r2_ratio << "%)\t-" << endl;
 	of_general_stat << "Total number of bases\t" << setprecision(15) << gv.raw1_stat.gs.base_number << " (100.00%)\t" << gv.clean1_stat.gs.base_number << " (100.00%)\t" << gv.raw2_stat.gs.base_number << " (100.00%)\t" << gv.clean2_stat.gs.base_number << " (100.00%)" << endl;
-	uint64_t filter_base1 = total_filter_fq1_num * gv.raw1_stat.gs.read_length;
-	uint64_t filter_base2 = total_filter_fq1_num * gv.raw1_stat.gs.read_length;
-	of_general_stat << "Number of filtered bases\t" << setprecision(15) << filter_base1 << " (" << filter_r1_ratio << "%)\t-\t" << filter_base2 << " (" << filter_r2_ratio << "%)\t-" << endl;
+	uint64_t filter_base1 = gv.fs.filtered_bases1;
+	uint64_t filter_base2 = gv.fs.filtered_bases2;
+	of_general_stat << "Number of filtered bases\t" << setprecision(15) << filter_base1 << " (" << setiosflags(ios::fixed) << setprecision(2) << (gv.raw1_stat.gs.base_number ? 100.0 * filter_base1 / gv.raw1_stat.gs.base_number : 0.0) << "%)\t-\t" << filter_base2 << " (" << (gv.raw2_stat.gs.base_number ? 100.0 * filter_base2 / gv.raw2_stat.gs.base_number : 0.0) << "%)\t-" << endl;
 	of_general_stat << "Number of base A\t" << setprecision(15) << gv.raw1_stat.gs.a_number << " (" << raw_r1[0] << "%)\t" << gv.clean1_stat.gs.a_number << " (" << clean_r1[0] << "%)\t" << gv.raw2_stat.gs.a_number << " (" << raw_r2[0] << "%)\t" << gv.clean2_stat.gs.a_number << " (" << clean_r2[0] << "%)" << endl;
 	of_general_stat << "Number of base C\t" << setprecision(15) << gv.raw1_stat.gs.c_number << " (" << raw_r1[1] << "%)\t" << gv.clean1_stat.gs.c_number << " (" << clean_r1[1] << "%)\t" << gv.raw2_stat.gs.c_number << " (" << raw_r2[1] << "%)\t" << gv.clean2_stat.gs.c_number << " (" << clean_r2[1] << "%)" << endl;
 	of_general_stat << "Number of base G\t" << setprecision(15) << gv.raw1_stat.gs.g_number << " (" << raw_r1[2] << "%)\t" << gv.clean1_stat.gs.g_number << " (" << clean_r1[2] << "%)\t" << gv.raw2_stat.gs.g_number << " (" << raw_r2[2] << "%)\t" << gv.clean2_stat.gs.g_number << " (" << clean_r2[2] << "%)" << endl;
@@ -413,10 +413,8 @@ void peProcess::print_stat()
 	of_general_stat.close();
 	of_readPos_base_stat1 << "Pos\tA\tC\tG\tT\tN\tclean A\tclean C\tclean G\tclean T\tclean N" << endl;
 	of_readPos_base_stat2 << "Pos\tA\tC\tG\tT\tN\tclean A\tclean C\tclean G\tclean T\tclean N" << endl;
-	for (uint64_t i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i < max(gv.raw1_stat.gs.read_max_length, gv.raw2_stat.gs.read_max_length); i++)
 	{
-		of_readPos_base_stat1 << i + 1 << "\t";
-		of_readPos_base_stat2 << i + 1 << "\t";
 		string base_set = "ACGTN";
 		float raw1_cur_pos_total_base = 0;
 		float clean1_cur_pos_total_base = 0;
@@ -429,13 +427,16 @@ void peProcess::print_stat()
 			clean1_cur_pos_total_base += gv.clean1_stat.bs.position_acgt_content[i][j];
 			clean2_cur_pos_total_base += gv.clean2_stat.bs.position_acgt_content[i][j];
 		}
+		if (i < gv.raw1_stat.gs.read_max_length)
+		{
+			of_readPos_base_stat1 << i + 1 << "\t";
 		for (uint64_t j = 0; j != base_set.size(); j++)
 		{
-			of_readPos_base_stat1 << setiosflags(ios::fixed) << setprecision(2) << 100 * (float)gv.raw1_stat.bs.position_acgt_content[i][j] / raw1_cur_pos_total_base << "%\t";
+			of_readPos_base_stat1 << setiosflags(ios::fixed) << setprecision(2) << (raw1_cur_pos_total_base ? 100 * (float)gv.raw1_stat.bs.position_acgt_content[i][j] / raw1_cur_pos_total_base : 0) << "%\t";
 		}
 		for (uint64_t j = 0; j != base_set.size(); j++)
 		{
-			of_readPos_base_stat1 << setiosflags(ios::fixed) << setprecision(2) << 100 * (float)gv.clean1_stat.bs.position_acgt_content[i][j] / clean1_cur_pos_total_base << "%";
+			of_readPos_base_stat1 << setiosflags(ios::fixed) << setprecision(2) << (clean1_cur_pos_total_base ? 100 * (float)gv.clean1_stat.bs.position_acgt_content[i][j] / clean1_cur_pos_total_base : 0) << "%";
 			if (base_set[j] != 'N')
 			{
 				of_readPos_base_stat1 << "\t";
@@ -445,13 +446,17 @@ void peProcess::print_stat()
 				of_readPos_base_stat1 << endl;
 			}
 		}
+		}
+		if (i < gv.raw2_stat.gs.read_max_length)
+		{
+			of_readPos_base_stat2 << i + 1 << "\t";
 		for (uint64_t j = 0; j != base_set.size(); j++)
 		{
-			of_readPos_base_stat2 << setiosflags(ios::fixed) << setprecision(2) << 100 * (float)gv.raw2_stat.bs.position_acgt_content[i][j] / raw2_cur_pos_total_base << "%\t";
+			of_readPos_base_stat2 << setiosflags(ios::fixed) << setprecision(2) << (raw2_cur_pos_total_base ? 100 * (float)gv.raw2_stat.bs.position_acgt_content[i][j] / raw2_cur_pos_total_base : 0) << "%\t";
 		}
 		for (uint64_t j = 0; j != base_set.size(); j++)
 		{
-			of_readPos_base_stat2 << setiosflags(ios::fixed) << setprecision(2) << 100 * (float)gv.clean2_stat.bs.position_acgt_content[i][j] / clean2_cur_pos_total_base << "%";
+			of_readPos_base_stat2 << setiosflags(ios::fixed) << setprecision(2) << (clean2_cur_pos_total_base ? 100 * (float)gv.clean2_stat.bs.position_acgt_content[i][j] / clean2_cur_pos_total_base : 0) << "%";
 			if (base_set[j] != 'N')
 			{
 				of_readPos_base_stat2 << "\t";
@@ -460,6 +465,7 @@ void peProcess::print_stat()
 			{
 				of_readPos_base_stat2 << endl;
 			}
+		}
 		}
 	}
 	of_readPos_base_stat1.close();
@@ -470,11 +476,11 @@ void peProcess::print_stat()
 	of_readPos_qual_stat1 << "Pos\t";
 	of_readPos_qual_stat2 << "Pos\t";
 	int max_qual = 0;
-	for (uint64_t i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i < max(gv.raw1_stat.gs.read_max_length, gv.raw2_stat.gs.read_max_length); i++)
 	{
 		for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
 		{
-			if (gv.raw1_stat.qs.position_qual[i][j] > 0)
+			if (gv.raw1_stat.qs.position_qual[i][j] > 0 || gv.raw2_stat.qs.position_qual[i][j] > 0 || gv.clean1_stat.qs.position_qual[i][j] > 0 || gv.clean2_stat.qs.position_qual[i][j] > 0)
 			{
 				max_qual = max_qual > j ? max_qual : j;
 			}
@@ -498,8 +504,10 @@ void peProcess::print_stat()
 	float *clean2_q30 = new float[readMaxLength];
 	for (uint64_t i = 0; i != readMaxLength; i++)
 	{
-		of_readPos_qual_stat1 << i + 1 << "\t";
-		of_readPos_qual_stat2 << i + 1 << "\t";
+		if (i < gv.raw1_stat.gs.read_max_length)
+			of_readPos_qual_stat1 << i + 1 << "\t";
+		if (i < gv.raw2_stat.gs.read_max_length)
+			of_readPos_qual_stat2 << i + 1 << "\t";
 		uint64_t raw1_q20_num(0), raw1_q30_num(0), raw1_total(0);
 		uint64_t raw2_q20_num(0), raw2_q30_num(0), raw2_total(0);
 		// int pos_max_qual1(0),pos_max_qual2(0);
@@ -516,24 +524,30 @@ void peProcess::print_stat()
 				raw2_q30_num += gv.raw2_stat.qs.position_qual[i][j];
 			}
 			raw1_total += gv.raw1_stat.qs.position_qual[i][j];
-			of_readPos_qual_stat1 << setiosflags(ios::fixed);
-			of_readPos_qual_stat1 << setprecision(0) << gv.raw1_stat.qs.position_qual[i][j] << "\t";
+			if (i < gv.raw1_stat.gs.read_max_length)
+				of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(0) << gv.raw1_stat.qs.position_qual[i][j] << "\t";
 			raw2_total += gv.raw2_stat.qs.position_qual[i][j];
-			of_readPos_qual_stat2 << setiosflags(ios::fixed);
-			of_readPos_qual_stat2 << setprecision(0) << gv.raw2_stat.qs.position_qual[i][j] << "\t";
+			if (i < gv.raw2_stat.gs.read_max_length)
+				of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(0) << gv.raw2_stat.qs.position_qual[i][j] << "\t";
 		}
 		// cout<<max_qual<<"\t"<<pos_max_qual1<<"\t"<<pos_max_qual2<<endl;
 		// exit(1);
-		raw1_q20[i] = (float)raw1_q20_num / raw1_total;
-		raw1_q30[i] = (float)raw1_q30_num / raw1_total;
-		raw2_q20[i] = (float)raw2_q20_num / raw2_total;
-		raw2_q30[i] = (float)raw2_q30_num / raw2_total;
-		quartile_result raw1_quar = cal_quar_from_array(gv.raw1_stat.qs.position_qual[i], max_qual);
-		quartile_result raw2_quar = cal_quar_from_array(gv.raw2_stat.qs.position_qual[i], max_qual); // lower_quar,upper_quar
-		of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(2) << raw1_quar.mean << "\t";
-		of_readPos_qual_stat1 << setprecision(0) << raw1_quar.median << "\t" << raw1_quar.lower_quar << "\t" << raw1_quar.upper_quar << "\t" << raw1_quar.first10_quar << "\t" << raw1_quar.last10_quar << endl;
-		of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(2) << raw2_quar.mean << "\t";
-		of_readPos_qual_stat2 << setprecision(0) << raw2_quar.median << "\t" << raw2_quar.lower_quar << "\t" << raw2_quar.upper_quar << "\t" << raw2_quar.first10_quar << "\t" << raw2_quar.last10_quar << endl;
+		raw1_q20[i] = raw1_total ? (float)raw1_q20_num / raw1_total : 0;
+		raw1_q30[i] = raw1_total ? (float)raw1_q30_num / raw1_total : 0;
+		raw2_q20[i] = raw2_total ? (float)raw2_q20_num / raw2_total : 0;
+		raw2_q30[i] = raw2_total ? (float)raw2_q30_num / raw2_total : 0;
+		if (i < gv.raw1_stat.gs.read_max_length)
+		{
+			quartile_result raw1_quar = cal_quar_from_array(gv.raw1_stat.qs.position_qual[i], max_qual);
+			of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(2) << raw1_quar.mean << "\t";
+			of_readPos_qual_stat1 << setprecision(0) << raw1_quar.median << "\t" << raw1_quar.lower_quar << "\t" << raw1_quar.upper_quar << "\t" << raw1_quar.first10_quar << "\t" << raw1_quar.last10_quar << endl;
+		}
+		if (i < gv.raw2_stat.gs.read_max_length)
+		{
+			quartile_result raw2_quar = cal_quar_from_array(gv.raw2_stat.qs.position_qual[i], max_qual);
+			of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(2) << raw2_quar.mean << "\t";
+			of_readPos_qual_stat2 << setprecision(0) << raw2_quar.median << "\t" << raw2_quar.lower_quar << "\t" << raw2_quar.upper_quar << "\t" << raw2_quar.first10_quar << "\t" << raw2_quar.last10_quar << endl;
+		}
 	}
 	of_readPos_qual_stat1 << "#clean fastq1 quality distribution" << endl;
 	of_readPos_qual_stat2 << "#clean fastq2 quality distribution" << endl;
@@ -551,8 +565,10 @@ void peProcess::print_stat()
 	of_q2030_stat2 << "Position in reads\tPercentage of Q20+ bases\tPercentage of Q30+ bases\tPercentage of Clean Q20+\tPercentage of Clean Q30+" << endl;
 	for (uint64_t i = 0; i != readMaxLength; i++)
 	{
-		of_readPos_qual_stat1 << i + 1 << "\t";
-		of_readPos_qual_stat2 << i + 1 << "\t";
+		if (i < gv.clean1_stat.gs.read_max_length)
+			of_readPos_qual_stat1 << i + 1 << "\t";
+		if (i < gv.clean2_stat.gs.read_max_length)
+			of_readPos_qual_stat2 << i + 1 << "\t";
 		uint64_t clean1_q20_num(0), clean1_q30_num(0), clean1_total(0);
 		uint64_t clean2_q20_num(0), clean2_q30_num(0), clean2_total(0);
 		for (uint64_t j = 0; j <= max_qual; j++)
@@ -567,26 +583,34 @@ void peProcess::print_stat()
 				clean1_q30_num += gv.clean1_stat.qs.position_qual[i][j];
 				clean2_q30_num += gv.clean2_stat.qs.position_qual[i][j];
 			}
-			of_readPos_qual_stat1 << setiosflags(ios::fixed);
 			clean1_total += gv.clean1_stat.qs.position_qual[i][j];
-			of_readPos_qual_stat1 << setprecision(0) << gv.clean1_stat.qs.position_qual[i][j] << "\t";
+			if (i < gv.clean1_stat.gs.read_max_length)
+				of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(0) << gv.clean1_stat.qs.position_qual[i][j] << "\t";
 			clean2_total += gv.clean2_stat.qs.position_qual[i][j];
-			of_readPos_qual_stat2 << setiosflags(ios::fixed);
-			of_readPos_qual_stat2 << setprecision(0) << gv.clean2_stat.qs.position_qual[i][j] << "\t";
+			if (i < gv.clean2_stat.gs.read_max_length)
+				of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(0) << gv.clean2_stat.qs.position_qual[i][j] << "\t";
 		}
-		clean1_q20[i] = (float)clean1_q20_num / clean1_total;
-		clean1_q30[i] = (float)clean1_q30_num / clean1_total;
-		clean2_q20[i] = (float)clean2_q20_num / clean2_total;
-		clean2_q30[i] = (float)clean2_q30_num / clean2_total;
+		clean1_q20[i] = clean1_total ? (float)clean1_q20_num / clean1_total : 0;
+		clean1_q30[i] = clean1_total ? (float)clean1_q30_num / clean1_total : 0;
+		clean2_q20[i] = clean2_total ? (float)clean2_q20_num / clean2_total : 0;
+		clean2_q30[i] = clean2_total ? (float)clean2_q30_num / clean2_total : 0;
 		// cout<<i<<"\t"<<max_qual<<"\tmax qual3\t"<<max_qual-1<<"\t"<<max_qual+1<<"\t"<<max_qual+2<<endl;
-		quartile_result clean1_quar = cal_quar_from_array(gv.clean1_stat.qs.position_qual[i], max_qual);
-		quartile_result clean2_quar = cal_quar_from_array(gv.clean2_stat.qs.position_qual[i], max_qual); // lower_quar,upper_quar
-		of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(2) << clean1_quar.mean << "\t";
-		of_readPos_qual_stat1 << setprecision(0) << clean1_quar.median << "\t" << clean1_quar.lower_quar << "\t" << clean1_quar.upper_quar << "\t" << clean1_quar.first10_quar << "\t" << clean1_quar.last10_quar << endl;
-		of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(2) << clean2_quar.mean << "\t";
-		of_readPos_qual_stat2 << setprecision(0) << clean2_quar.median << "\t" << clean2_quar.lower_quar << "\t" << clean2_quar.upper_quar << "\t" << clean2_quar.first10_quar << "\t" << clean2_quar.last10_quar << endl;
-		of_q2030_stat1 << i + 1 << setiosflags(ios::fixed) << setprecision(2) << "\t" << 100 * raw1_q20[i] << "%\t" << 100 * raw1_q30[i] << "%\t" << 100 * clean1_q20[i] << "%\t" << 100 * clean1_q30[i] << "%" << endl;
-		of_q2030_stat2 << i + 1 << setiosflags(ios::fixed) << setprecision(2) << "\t" << 100 * raw2_q20[i] << "%\t" << 100 * raw2_q30[i] << "%\t" << 100 * clean2_q20[i] << "%\t" << 100 * clean2_q30[i] << "%" << endl;
+		if (i < gv.clean1_stat.gs.read_max_length)
+		{
+			quartile_result clean1_quar = cal_quar_from_array(gv.clean1_stat.qs.position_qual[i], max_qual);
+			of_readPos_qual_stat1 << setiosflags(ios::fixed) << setprecision(2) << clean1_quar.mean << "\t";
+			of_readPos_qual_stat1 << setprecision(0) << clean1_quar.median << "\t" << clean1_quar.lower_quar << "\t" << clean1_quar.upper_quar << "\t" << clean1_quar.first10_quar << "\t" << clean1_quar.last10_quar << endl;
+		}
+		if (i < gv.clean2_stat.gs.read_max_length)
+		{
+			quartile_result clean2_quar = cal_quar_from_array(gv.clean2_stat.qs.position_qual[i], max_qual);
+			of_readPos_qual_stat2 << setiosflags(ios::fixed) << setprecision(2) << clean2_quar.mean << "\t";
+			of_readPos_qual_stat2 << setprecision(0) << clean2_quar.median << "\t" << clean2_quar.lower_quar << "\t" << clean2_quar.upper_quar << "\t" << clean2_quar.first10_quar << "\t" << clean2_quar.last10_quar << endl;
+		}
+		if (i < gv.raw1_stat.gs.read_max_length)
+			of_q2030_stat1 << i + 1 << setiosflags(ios::fixed) << setprecision(2) << "\t" << 100 * raw1_q20[i] << "%\t" << 100 * raw1_q30[i] << "%\t" << 100 * clean1_q20[i] << "%\t" << 100 * clean1_q30[i] << "%" << endl;
+		if (i < gv.raw2_stat.gs.read_max_length)
+			of_q2030_stat2 << i + 1 << setiosflags(ios::fixed) << setprecision(2) << "\t" << 100 * raw2_q20[i] << "%\t" << 100 * raw2_q30[i] << "%\t" << 100 * clean2_q20[i] << "%\t" << 100 * clean2_q30[i] << "%" << endl;
 	}
 	delete[] raw1_q20;
 	delete[] raw1_q30;
@@ -604,7 +628,7 @@ void peProcess::print_stat()
 	of_trim_stat2 << "Pos\tHeadLowQual\tHeadFixLen\tTailAdapter\tTailLowQual\tTailFixLen\tCleanHeadLowQual\tCleanHeadFixLen\tCleanTailAdapter\tCleanTailLowQual\tCleanTailFixLen" << endl;
 	uint64_t head_total1(0), tail_total1(0), head_total2(0), tail_total2(0);
 	uint64_t head_total_clean1(0), tail_total_clean1(0), head_total_clean2(0), tail_total_clean2(0);
-	for (uint64_t i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 1; i <= max(gv.raw1_stat.gs.trim_position_max, gv.raw2_stat.gs.trim_position_max); i++)
 	{
 		head_total1 += gv.raw1_stat.ts.ht[i] + gv.raw1_stat.ts.hlq[i];
 		tail_total1 += gv.raw1_stat.ts.ta[i] + gv.raw1_stat.ts.tlq[i] + gv.raw1_stat.ts.tt[i];
@@ -617,8 +641,10 @@ void peProcess::print_stat()
 		// of_trim_stat1<<i+1<<"\t"<<gv.trim1_stat.ts.hlq[i]<<"\t"<<gv.trim1_stat.ts.ht[i]<<"\t"<<gv.trim1_stat.ts.ta[i]
 	}
 	// cout<<head_total_clean1<<"\t"<<tail_total_clean1<<"\t"<<head_total_clean2<<"\t"<<tail_total_clean2<<endl;
-	for (uint64_t i = 1; i <= gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 1; i <= max(gv.raw1_stat.gs.trim_position_max, gv.raw2_stat.gs.trim_position_max); i++)
 	{
+		if (i <= gv.raw1_stat.gs.trim_position_max)
+		{
 		of_trim_stat1 << i << "\t";
 		if (head_total1 > 0)
 		{
@@ -665,6 +691,9 @@ void peProcess::print_stat()
 			of_trim_stat1 << gv.clean1_stat.ts.tlq[i] << "\t0.00%" << endl;
 		}
 
+		}
+		if (i <= gv.raw2_stat.gs.trim_position_max)
+		{
 		of_trim_stat2 << i << "\t";
 		if (head_total2 > 0)
 		{
@@ -710,6 +739,7 @@ void peProcess::print_stat()
 			of_trim_stat2 << gv.clean2_stat.ts.tlq[i] << "\t0.00%\t";
 			of_trim_stat2 << gv.clean2_stat.ts.tlq[i] << "\t0.00%" << endl;
 		}
+		}
 	}
 	of_trim_stat1.close();
 	of_trim_stat2.close();
@@ -735,9 +765,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 	{
 		if (gv.raw1_stat.gs.read_length == 0)
 			gv.raw1_stat.gs.read_length = fq1s_stat.gs.read_length; // generate stat
-		if (gv.raw1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.raw1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.raw1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.raw1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 
 		gv.raw1_stat.gs.reads_number += fq1s_stat.gs.reads_number;
@@ -752,9 +782,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 
 		if (gv.raw2_stat.gs.read_length == 0)
 			gv.raw2_stat.gs.read_length = fq2s_stat.gs.read_length;
-		if (gv.raw2_stat.gs.read_max_length < fq2s_stat.gs.read_length)
+		if (gv.raw2_stat.gs.read_max_length < fq2s_stat.gs.read_max_length)
 		{
-			gv.raw2_stat.gs.read_max_length = fq2s_stat.gs.read_length;
+			gv.raw2_stat.gs.read_max_length = fq2s_stat.gs.read_max_length;
 		}
 		gv.raw2_stat.gs.reads_number += fq2s_stat.gs.reads_number;
 		gv.raw2_stat.gs.base_number += fq2s_stat.gs.base_number;
@@ -768,44 +798,56 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 
 		string base_set = "ACGTN"; // base content and quality along read position stat
 		int max_qual = 0;
-		for (uint64_t i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 0; j != base_set.size(); j++)
 			{
-				gv.raw1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
-				gv.raw2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
+				if (i < fq1s_stat.gs.read_max_length)
+					gv.raw1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
+				if (i < fq2s_stat.gs.read_max_length)
+					gv.raw2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (uint64_t i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		gv.raw1_stat.gs.trim_position_max = max(gv.raw1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		gv.raw2_stat.gs.trim_position_max = max(gv.raw2_stat.gs.trim_position_max, fq2s_stat.gs.trim_position_max);
+		for (uint64_t i = 1; i <= max(fq1s_stat.gs.trim_position_max, fq2s_stat.gs.trim_position_max); i++)
 		{
-			gv.raw1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
-			gv.raw1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
-			gv.raw1_stat.ts.tt[i] += fq1s_stat.ts.tt[i];
-			gv.raw1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
-			gv.raw1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
-			gv.raw2_stat.ts.ht[i] += fq2s_stat.ts.ht[i];
-			gv.raw2_stat.ts.hlq[i] += fq2s_stat.ts.hlq[i];
-			gv.raw2_stat.ts.tt[i] += fq2s_stat.ts.tt[i];
-			gv.raw2_stat.ts.tlq[i] += fq2s_stat.ts.tlq[i];
-			gv.raw2_stat.ts.ta[i] += fq2s_stat.ts.ta[i];
+			if (i <= fq1s_stat.gs.trim_position_max)
+			{
+				gv.raw1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
+				gv.raw1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
+				gv.raw1_stat.ts.tt[i] += fq1s_stat.ts.tt[i];
+				gv.raw1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
+				gv.raw1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
+			}
+			if (i <= fq2s_stat.gs.trim_position_max)
+			{
+				gv.raw2_stat.ts.ht[i] += fq2s_stat.ts.ht[i];
+				gv.raw2_stat.ts.hlq[i] += fq2s_stat.ts.hlq[i];
+				gv.raw2_stat.ts.tt[i] += fq2s_stat.ts.tt[i];
+				gv.raw2_stat.ts.tlq[i] += fq2s_stat.ts.tlq[i];
+				gv.raw2_stat.ts.ta[i] += fq2s_stat.ts.ta[i];
+			}
 		}
-		for (uint64_t i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
 			{
-				if (fq1s_stat.qs.position_qual[i][j] > 0)
+				if ((i < fq1s_stat.gs.read_max_length && fq1s_stat.qs.position_qual[i][j] > 0) || (i < fq2s_stat.gs.read_max_length && fq2s_stat.qs.position_qual[i][j] > 0))
 				{
 					max_qual = max_qual > j ? max_qual : j;
 				}
 			}
 		}
 		// cout<<max_qual<<endl;
-		for (uint64_t i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 0; j <= max_qual; j++)
 			{
-				gv.raw1_stat.qs.position_qual[i][j] += fq1s_stat.qs.position_qual[i][j];
-				gv.raw2_stat.qs.position_qual[i][j] += fq2s_stat.qs.position_qual[i][j];
+				if (i < fq1s_stat.gs.read_max_length)
+					gv.raw1_stat.qs.position_qual[i][j] += fq1s_stat.qs.position_qual[i][j];
+				if (i < fq2s_stat.gs.read_max_length)
+					gv.raw2_stat.qs.position_qual[i][j] += fq2s_stat.qs.position_qual[i][j];
 			}
 		}
 		// gv.fs.output_reads_num+=fs_stat.output_reads_num;	//filter stat
@@ -863,6 +905,8 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		gv.fs.include_global_contam_seq_num1 += fs_stat.include_global_contam_seq_num1;
 		gv.fs.include_global_contam_seq_num2 += fs_stat.include_global_contam_seq_num2;
 		gv.fs.include_global_contam_seq_num_overlap += fs_stat.include_global_contam_seq_num_overlap;
+		gv.fs.filtered_bases1 += fs_stat.filtered_bases1;
+		gv.fs.filtered_bases2 += fs_stat.filtered_bases2;
 		if (gp.module_name == "filterStLFR")
 		{
 			gv.fs.readsNumWithstLFRbarcode += fs_stat.readsNumWithstLFRbarcode;
@@ -886,9 +930,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		{
 			gv.trim1_stat.gs.read_length = gv.trim1_stat.gs.base_number / gv.trim1_stat.gs.reads_number;
 		}
-		if (gv.trim1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.trim1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.trim1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.trim1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 		gv.trim1_stat.gs.a_number += fq1s_stat.gs.a_number;
 		gv.trim1_stat.gs.c_number += fq1s_stat.gs.c_number;
@@ -909,9 +953,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		{
 			gv.trim2_stat.gs.read_length = gv.trim2_stat.gs.base_number / gv.trim2_stat.gs.reads_number;
 		}
-		if (gv.trim2_stat.gs.read_max_length < fq2s_stat.gs.read_length)
+		if (gv.trim2_stat.gs.read_max_length < fq2s_stat.gs.read_max_length)
 		{
-			gv.trim2_stat.gs.read_max_length = fq2s_stat.gs.read_length;
+			gv.trim2_stat.gs.read_max_length = fq2s_stat.gs.read_max_length;
 		}
 		gv.trim2_stat.gs.a_number += fq2s_stat.gs.a_number;
 		gv.trim2_stat.gs.c_number += fq2s_stat.gs.c_number;
@@ -922,30 +966,34 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		gv.trim2_stat.gs.q30_num += fq2s_stat.gs.q30_num;
 		int max_qual(0);
 		string base_set = "ACGTN"; // base content and quality along read position stat
-		for (uint64_t i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 0; j != base_set.size(); j++)
 			{
-				gv.trim1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
-				gv.trim2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
+				if (i < fq1s_stat.gs.read_max_length)
+					gv.trim1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
+				if (i < fq2s_stat.gs.read_max_length)
+					gv.trim2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (uint64_t i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
 			{
-				if (fq1s_stat.qs.position_qual[i][j] > 0)
+				if ((i < fq1s_stat.gs.read_max_length && fq1s_stat.qs.position_qual[i][j] > 0) || (i < fq2s_stat.gs.read_max_length && fq2s_stat.qs.position_qual[i][j] > 0))
 				{
 					max_qual = max_qual > j ? max_qual : j;
 				}
 			}
 		}
-		for (uint64_t i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 0; j <= max_qual; j++)
 			{
-				gv.trim1_stat.qs.position_qual[i][j] += fq1s_stat.qs.position_qual[i][j];
-				gv.trim2_stat.qs.position_qual[i][j] += fq2s_stat.qs.position_qual[i][j];
+				if (i < fq1s_stat.gs.read_max_length)
+					gv.trim1_stat.qs.position_qual[i][j] += fq1s_stat.qs.position_qual[i][j];
+				if (i < fq2s_stat.gs.read_max_length)
+					gv.trim2_stat.qs.position_qual[i][j] += fq2s_stat.qs.position_qual[i][j];
 			}
 		}
 	}
@@ -965,9 +1013,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		{
 			gv.clean1_stat.gs.read_length = gv.clean1_stat.gs.base_number / gv.clean1_stat.gs.reads_number;
 		}
-		if (gv.clean1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.clean1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.clean1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.clean1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 		gv.clean1_stat.gs.a_number += fq1s_stat.gs.a_number;
 		gv.clean1_stat.gs.c_number += fq1s_stat.gs.c_number;
@@ -989,9 +1037,9 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		{
 			gv.clean2_stat.gs.read_length = gv.clean2_stat.gs.base_number / gv.clean2_stat.gs.reads_number;
 		}
-		if (gv.clean2_stat.gs.read_max_length < gv.clean2_stat.gs.read_length)
+		if (gv.clean2_stat.gs.read_max_length < fq2s_stat.gs.read_max_length)
 		{
-			gv.clean2_stat.gs.read_max_length = gv.clean2_stat.gs.read_length;
+			gv.clean2_stat.gs.read_max_length = fq2s_stat.gs.read_max_length;
 		}
 		gv.clean2_stat.gs.a_number += fq2s_stat.gs.a_number;
 		gv.clean2_stat.gs.c_number += fq2s_stat.gs.c_number;
@@ -1002,21 +1050,23 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 		gv.clean2_stat.gs.q30_num += fq2s_stat.gs.q30_num;
 		string base_set = "ACGTN"; // base content and quality along read position stat
 		int max_qual1(0), max_qual2(0);
-		for (uint64_t i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 0; j != base_set.size(); j++)
 			{
 				gv.clean1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (uint64_t i = 0; i != gv.clean2_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq2s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 0; j != base_set.size(); j++)
 			{
 				gv.clean2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (uint64_t i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		gv.clean1_stat.gs.trim_position_max = max(gv.clean1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		gv.clean2_stat.gs.trim_position_max = max(gv.clean2_stat.gs.trim_position_max, fq2s_stat.gs.trim_position_max);
+		for (uint64_t i = 1; i <= fq1s_stat.gs.trim_position_max; i++)
 		{
 			gv.clean1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
 			gv.clean1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
@@ -1024,7 +1074,7 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 			gv.clean1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
 			gv.clean1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
 		}
-		for (uint64_t i = 0; i != gv.clean2_stat.gs.read_max_length; i++)
+		for (uint64_t i = 1; i <= fq2s_stat.gs.trim_position_max; i++)
 		{
 			gv.clean2_stat.ts.ht[i] += fq2s_stat.ts.ht[i];
 			gv.clean2_stat.ts.hlq[i] += fq2s_stat.ts.hlq[i];
@@ -1032,7 +1082,7 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 			gv.clean2_stat.ts.tlq[i] += fq2s_stat.ts.tlq[i];
 			gv.clean2_stat.ts.ta[i] += fq2s_stat.ts.ta[i];
 		}
-		for (uint64_t i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
 			{
@@ -1042,14 +1092,14 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 				}
 			}
 		}
-		for (uint64_t i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 0; j <= max_qual1; j++)
 			{
 				gv.clean1_stat.qs.position_qual[i][j] += fq1s_stat.qs.position_qual[i][j];
 			}
 		}
-		for (uint64_t i = 0; i != gv.clean2_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq2s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
 			{
@@ -1059,7 +1109,7 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 				}
 			}
 		}
-		for (uint64_t i = 0; i != gv.clean2_stat.gs.read_max_length; i++)
+		for (uint64_t i = 0; i < fq2s_stat.gs.read_max_length; i++)
 		{
 			for (uint64_t j = 0; j <= max_qual2; j++)
 			{
@@ -1200,6 +1250,8 @@ void *peProcess::stat_pe_fqs(PEstatOption opt, string dataType)
 				opt.stat1->gs.q30_num++;
 		}
 		opt.stat1->gs.read_length = (*ix).sequence.size();
+		opt.stat1->gs.read_max_length = max(opt.stat1->gs.read_max_length, opt.stat1->gs.read_length);
+		opt.stat1->gs.trim_position_max = max(opt.stat1->gs.trim_position_max, static_cast<uint64_t>((*ix).raw_length));
 		opt.stat1->gs.base_number += opt.stat1->gs.read_length;
 	}
 	// check base quality setting whether ok
@@ -1417,6 +1469,8 @@ void *peProcess::stat_pe_fqs(PEstatOption opt, string dataType)
 				opt.stat2->gs.q30_num++;
 		}
 		opt.stat2->gs.read_length = (*ix).sequence.size();
+		opt.stat2->gs.read_max_length = max(opt.stat2->gs.read_max_length, opt.stat2->gs.read_length);
+		opt.stat2->gs.trim_position_max = max(opt.stat2->gs.trim_position_max, static_cast<uint64_t>((*ix).raw_length));
 		opt.stat2->gs.base_number += opt.stat2->gs.read_length;
 	}
 	return &bq_check;
@@ -1473,6 +1527,11 @@ void peProcess::filter_pe_fqs(PEcalOption *opt)
 				opt->clean_result1->emplace_back(pe_fastq_filter.fq1);
 				opt->clean_result2->emplace_back(pe_fastq_filter.fq2);
 			}
+		}
+		else
+		{
+			opt->local_fs->filtered_bases1 += (*i).sequence.size();
+			opt->local_fs->filtered_bases2 += (*i2).sequence.size();
 		}
 		i2++;
 		if (i2 == opt->fq2s->end())
@@ -1603,6 +1662,11 @@ void peProcess::filter_pe_fqs(PEcalOption *opt, int index)
 				opt->clean_result1->emplace_back(pe_fastq_filter.fq1);
 				opt->clean_result2->emplace_back(pe_fastq_filter.fq2);
 			}
+		}
+		else
+		{
+			opt->local_fs->filtered_bases1 += (*i).sequence.size();
+			opt->local_fs->filtered_bases2 += (*i2).sequence.size();
 		}
 		i2++;
 		if (i2 == opt->fq2s->end())
@@ -3515,7 +3579,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 	cout << "#Base_distributions_by_read_position"
 		 << "\n";
 	// uint64_t position_acgt_content[READ_MAX_LEN][5];
-	for (uint64_t i = 0; i != local_gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.raw1_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 4; j++)
 		{
@@ -3523,7 +3587,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << local_gv.raw1_stat.bs.position_acgt_content[i][4] << "\n";
 	}
-	for (uint64_t i = 0; i != local_gv.clean1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.clean1_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 4; j++)
 		{
@@ -3534,7 +3598,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 	cout << "#Raw_Base_quality_value_distribution_by_read_position"
 		 << "\n";
 	// position_qual[READ_MAX_LEN][gp.maxBaseQuality]
-	for (uint64_t i = 0; i != local_gv.raw1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.raw1_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 40; j++)
 		{
@@ -3542,7 +3606,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << "0\n";
 	}
-	for (uint64_t i = 0; i != local_gv.clean1_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.clean1_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 40; j++)
 		{
@@ -3556,7 +3620,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 	cout << "#Base_distributions_by_read_position"
 		 << "\n";
 	// uint64_t position_acgt_content[READ_MAX_LEN][5];
-	for (uint64_t i = 0; i != local_gv.raw2_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.raw2_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 4; j++)
 		{
@@ -3564,7 +3628,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << local_gv.raw2_stat.bs.position_acgt_content[i][4] << "\n";
 	}
-	for (uint64_t i = 0; i != local_gv.clean2_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.clean2_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 4; j++)
 		{
@@ -3575,7 +3639,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 	cout << "#Raw_Base_quality_value_distribution_by_read_position"
 		 << "\n";
 	// position_qual[READ_MAX_LEN][gp.maxBaseQuality]
-	for (uint64_t i = 0; i != local_gv.raw2_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.raw2_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 41; j++)
 		{
@@ -3583,7 +3647,7 @@ void peProcess::peStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << "0\n";
 	}
-	for (uint64_t i = 0; i != local_gv.clean2_stat.gs.read_length; i++)
+	for (uint64_t i = 0; i != local_gv.clean2_stat.gs.read_max_length; i++)
 	{
 		for (uint64_t j = 0; j != 41; j++)
 		{

@@ -212,10 +212,10 @@ void seProcess::print_stat()
 	of_general_stat << "Total number of reads\t" << setprecision(15) << gv.raw1_stat.gs.reads_number << " (100.00%)\t"
 					<< gv.clean1_stat.gs.reads_number << " (100.00%)" << endl;
 	of_general_stat << "Number of filtered reads\t" << total_filter_fq1_num << " (" << filter_r1_ratio << "%)\t-" << endl;
-	uint64_t filter_base1 = total_filter_fq1_num * gv.raw1_stat.gs.read_length;
+	uint64_t filter_base1 = gv.fs.filtered_bases1;
 	of_general_stat << "Total number of bases\t" << setprecision(15) << gv.raw1_stat.gs.base_number << " (100.00%)\t"
 					<< gv.clean1_stat.gs.base_number << " (100.00%)" << endl;
-	of_general_stat << "Number of filtered bases\t" << setprecision(15) << filter_base1 << " (" << filter_r1_ratio << "%)\t-" << endl;
+	of_general_stat << "Number of filtered bases\t" << setprecision(15) << filter_base1 << " (" << setiosflags(ios::fixed) << setprecision(2) << (gv.raw1_stat.gs.base_number ? 100.0 * filter_base1 / gv.raw1_stat.gs.base_number : 0.0) << "%)\t-" << endl;
 	of_general_stat << "Number of base A\t" << setprecision(15) << gv.raw1_stat.gs.a_number << " (" << raw_r1[0] << "%)\t"
 					<< gv.clean1_stat.gs.a_number << " (" << clean_r1[0] << "%)\t" << endl;
 	of_general_stat << "Number of base C\t" << setprecision(15) << gv.raw1_stat.gs.c_number << " (" << raw_r1[1] << "%)\t"
@@ -235,7 +235,7 @@ void seProcess::print_stat()
 	of_general_stat.close();
 
 	of_readPos_base_stat1 << "Pos\tA\tC\tG\tT\tN\tclean A\tclean C\tclean G\tclean T\tclean N" << endl;
-	for (int i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (int i = 0; i < gv.raw1_stat.gs.read_max_length; i++)
 	{
 		of_readPos_base_stat1 << i + 1 << "\t";
 		string base_set = "ACGTN";
@@ -270,7 +270,7 @@ void seProcess::print_stat()
 	of_readPos_qual_stat1 << "#raw fastq1 quality distribution" << endl;
 	of_readPos_qual_stat1 << "Pos\t";
 	int max_qual = 0;
-	for (int i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (int i = 0; i < gv.raw1_stat.gs.read_max_length; i++)
 	{
 		for (int j = 1; j <= gp.maxBaseQuality; j++)
 		{
@@ -290,7 +290,7 @@ void seProcess::print_stat()
 	float *raw1_q30 = new float[gv.raw1_stat.gs.read_max_length];
 	float *clean1_q20 = new float[gv.raw1_stat.gs.read_max_length];
 	float *clean1_q30 = new float[gv.raw1_stat.gs.read_max_length];
-	for (int i = 0; i != gv.raw1_stat.gs.read_length; i++)
+	for (int i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
 	{
 		of_readPos_qual_stat1 << i + 1 << "\t";
 		uint64_t raw1_q20_num(0), raw1_q30_num(0), raw1_total(0);
@@ -364,7 +364,7 @@ void seProcess::print_stat()
 		<< endl;
 	long long head_total1(0), tail_total1(0);
 	long long head_total_clean1(0), tail_total_clean1(0);
-	for (int i = 0; i < gv.raw1_stat.gs.read_length; i++)
+	for (int i = 1; i <= gv.raw1_stat.gs.trim_position_max; i++)
 	{
 		head_total1 += gv.raw1_stat.ts.ht[i] + gv.raw1_stat.ts.hlq[i];
 		tail_total1 += gv.raw1_stat.ts.ta[i] + gv.raw1_stat.ts.tlq[i] + gv.raw1_stat.ts.tt[i];
@@ -372,7 +372,7 @@ void seProcess::print_stat()
 		tail_total_clean1 += gv.clean1_stat.ts.ta[i] + gv.clean1_stat.ts.tlq[i] + gv.clean1_stat.ts.tt[i];
 		// of_trim_stat1<<i+1<<"\t"<<gv.trim1_stat.ts.hlq[i]<<"\t"<<gv.trim1_stat.ts.ht[i]<<"\t"<<gv.trim1_stat.ts.ta[i]
 	}
-	for (int i = 1; i <= gv.raw1_stat.gs.read_length; i++)
+	for (int i = 1; i <= gv.raw1_stat.gs.trim_position_max; i++)
 	{
 		of_trim_stat1 << i << "\t";
 		if (head_total1 > 0)
@@ -439,9 +439,9 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 	{
 		if (gv.raw1_stat.gs.read_length == 0)
 			gv.raw1_stat.gs.read_length = fq1s_stat.gs.read_length; // generate stat
-		if (gv.raw1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.raw1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.raw1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.raw1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 		gv.raw1_stat.gs.reads_number += fq1s_stat.gs.reads_number;
 		gv.raw1_stat.gs.base_number += fq1s_stat.gs.base_number;
@@ -454,14 +454,15 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 		gv.raw1_stat.gs.q30_num += fq1s_stat.gs.q30_num;
 		string base_set = "ACGTN"; // base content and quality along read position stat
 		int max_qual = 0;
-		for (int i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j != base_set.size(); j++)
 			{
 				gv.raw1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (int i = 1; i <= gv.raw1_stat.gs.read_max_length; i++)
+		gv.raw1_stat.gs.trim_position_max = max(gv.raw1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		for (int i = 1; i <= fq1s_stat.gs.trim_position_max; i++)
 		{
 			gv.raw1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
 			gv.raw1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
@@ -469,7 +470,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 			gv.raw1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
 			gv.raw1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
 		}
-		for (int i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 1; j <= gp.maxBaseQuality; j++)
 			{
@@ -478,7 +479,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 			}
 		}
 
-		for (int i = 0; i != gv.raw1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j <= max_qual; j++)
 			{
@@ -499,6 +500,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 		gv.fs.long_len_num += fs_stat.long_len_num;
 		gv.fs.include_contam_seq_num += fs_stat.include_contam_seq_num;
 		gv.fs.include_global_contam_seq_num += fs_stat.include_global_contam_seq_num;
+		gv.fs.filtered_bases1 += fs_stat.filtered_bases1;
 		if (gp.rmdup)
 		{
 			gv.fs.dupReadsNum += fs_stat.dupReadsNum;
@@ -517,9 +519,9 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 		{
 			gv.trim1_stat.gs.read_length = gv.trim1_stat.gs.base_number / gv.trim1_stat.gs.reads_number;
 		}
-		if (gv.trim1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.trim1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.trim1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.trim1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 		gv.trim1_stat.gs.a_number += fq1s_stat.gs.a_number;
 		gv.trim1_stat.gs.c_number += fq1s_stat.gs.c_number;
@@ -531,14 +533,15 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 
 		int max_qual(0);
 		string base_set = "ACGTN"; // base content and quality along read position stat
-		for (int i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j != base_set.size(); j++)
 			{
 				gv.trim1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (int i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		gv.trim1_stat.gs.trim_position_max = max(gv.trim1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		for (int i = 1; i <= fq1s_stat.gs.trim_position_max; i++)
 		{
 			gv.trim1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
 			gv.trim1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
@@ -546,7 +549,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 			gv.trim1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
 			gv.trim1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
 		}
-		for (int i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 1; j <= gp.maxBaseQuality; j++)
 			{
@@ -554,7 +557,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 					max_qual = max_qual > j ? max_qual : j;
 			}
 		}
-		for (int i = 0; i != gv.trim1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j <= max_qual; j++)
 			{
@@ -577,9 +580,9 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 		{
 			gv.clean1_stat.gs.read_length = gv.clean1_stat.gs.base_number / gv.clean1_stat.gs.reads_number;
 		}
-		if (gv.clean1_stat.gs.read_max_length < fq1s_stat.gs.read_length)
+		if (gv.clean1_stat.gs.read_max_length < fq1s_stat.gs.read_max_length)
 		{
-			gv.clean1_stat.gs.read_max_length = fq1s_stat.gs.read_length;
+			gv.clean1_stat.gs.read_max_length = fq1s_stat.gs.read_max_length;
 		}
 		gv.clean1_stat.gs.a_number += fq1s_stat.gs.a_number;
 		gv.clean1_stat.gs.c_number += fq1s_stat.gs.c_number;
@@ -591,14 +594,15 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 
 		string base_set = "ACGTN"; // base content and quality along read position stat
 		int max_qual(0);
-		for (int i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j != base_set.size(); j++)
 			{
 				gv.clean1_stat.bs.position_acgt_content[i][j] += fq1s_stat.bs.position_acgt_content[i][j];
 			}
 		}
-		for (int i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		gv.clean1_stat.gs.trim_position_max = max(gv.clean1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		for (int i = 1; i <= fq1s_stat.gs.trim_position_max; i++)
 		{
 			gv.clean1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
 			gv.clean1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
@@ -606,7 +610,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 			gv.clean1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
 			gv.clean1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
 		}
-		for (int i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 1; j <= gp.maxBaseQuality; j++)
 			{
@@ -614,7 +618,7 @@ void seProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_filter_stat &fs_stat
 					max_qual = max_qual > j ? max_qual : j;
 			}
 		}
-		for (int i = 0; i != gv.clean1_stat.gs.read_max_length; i++)
+		for (int i = 0; i < fq1s_stat.gs.read_max_length; i++)
 		{
 			for (int j = 0; j <= max_qual; j++)
 			{
@@ -736,6 +740,8 @@ void *seProcess::stat_se_fqs(SEstatOption opt, string dataType)
 				opt.stat1->gs.q30_num++;
 		}
 		opt.stat1->gs.read_length = (*ix).sequence.size();
+		opt.stat1->gs.read_max_length = max(opt.stat1->gs.read_max_length, opt.stat1->gs.read_length);
+		opt.stat1->gs.trim_position_max = max(opt.stat1->gs.trim_position_max, static_cast<uint64_t>((*ix).raw_length));
 		opt.stat1->gs.base_number += opt.stat1->gs.read_length;
 	}
 	int q1_exceed(0), q1_normal_bq(0), q1_mean_bq(0);
@@ -911,6 +917,10 @@ void seProcess::filter_se_fqs(SEcalOption opt)
 				preOutput(1, se_fastq_filter.read);
 				opt.clean_result1->emplace_back(se_fastq_filter.read);
 			}
+		}
+		else
+		{
+			opt.se_local_fs->filtered_bases1 += (*i).sequence.size();
 		}
 	}
 	// return cut_pos;
@@ -2424,7 +2434,7 @@ void seProcess::seStreaming_stat(C_global_variable &local_gv)
 	cout << "#Base_distributions_by_read_position"
 		 << "\n";
 	// uint64_t position_acgt_content[READ_MAX_LEN][5];
-	for (int i = 0; i != local_gv.raw1_stat.gs.read_length; i++)
+	for (int i = 0; i != local_gv.raw1_stat.gs.read_max_length; i++)
 	{
 		for (int j = 0; j != 4; j++)
 		{
@@ -2432,7 +2442,7 @@ void seProcess::seStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << local_gv.raw1_stat.bs.position_acgt_content[i][4] << "\n";
 	}
-	for (int i = 0; i != local_gv.clean1_stat.gs.read_length; i++)
+	for (int i = 0; i != local_gv.clean1_stat.gs.read_max_length; i++)
 	{
 		for (int j = 0; j != 4; j++)
 		{
@@ -2443,7 +2453,7 @@ void seProcess::seStreaming_stat(C_global_variable &local_gv)
 	cout << "#Raw_Base_quality_value_distribution_by_read_position"
 		 << "\n";
 	// position_qual[READ_MAX_LEN][gp.maxBaseQuality]
-	for (int i = 0; i != local_gv.raw1_stat.gs.read_length; i++)
+	for (int i = 0; i != local_gv.raw1_stat.gs.read_max_length; i++)
 	{
 		for (int j = 0; j != 40; j++)
 		{
@@ -2451,7 +2461,7 @@ void seProcess::seStreaming_stat(C_global_variable &local_gv)
 		}
 		cout << "0\n";
 	}
-	for (int i = 0; i != local_gv.clean1_stat.gs.read_length; i++)
+	for (int i = 0; i != local_gv.clean1_stat.gs.read_max_length; i++)
 	{
 		for (int j = 0; j != 40; j++)
 		{
@@ -2737,6 +2747,10 @@ void seProcess::filter_se_fqs(
 					1, se_fastq_filter.read);
 				opt.clean_result1->emplace_back(se_fastq_filter.read);
 			}
+		}
+		else
+		{
+			opt.se_local_fs->filtered_bases1 += (*i).sequence.size();
 		}
 	}
 	delete[] dupFilter;

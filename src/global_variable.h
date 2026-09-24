@@ -61,6 +61,7 @@ public:
 		polyG_num = polyG_num1 = polyG_num2 = polyG_num_overlap = 0;
 		readsNumWithstLFRbarcode = 0;
 		dupReadsNum = 0;
+		filtered_bases1 = filtered_bases2 = 0;
 	};
 	// uint64_t output_reads_num;
 	uint64_t in_adapter_list_num;
@@ -84,12 +85,14 @@ public:
 	uint64_t readsNumWithstLFRbarcode;
 	set<string> stLFRbarcodeNum;
 	uint64_t dupReadsNum;
+	uint64_t filtered_bases1, filtered_bases2;
 };
 class C_general_stat
 {
 public:
 	C_general_stat();
 	uint64_t read_max_length;
+	uint64_t trim_position_max;
 	uint64_t read_length;
 	uint64_t reads_number;
 	uint64_t base_number;

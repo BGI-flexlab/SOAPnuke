@@ -15,7 +15,7 @@ using namespace ::std;
 #define MINORVERSION "9"
 #endif
 #ifndef VERSION_SUFFIX
-#define VERSION_SUFFIX "+percentile-fix"
+#define VERSION_SUFFIX "+percentile-fix+qc-length-fix"
 #endif
 void check_module(int argc, char *argv[]);
 int global_parameter_initial(int argc, char *argv[], C_global_parameter &gp);

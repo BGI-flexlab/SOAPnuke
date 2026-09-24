@@ -3,6 +3,7 @@
 C_general_stat::C_general_stat()
 {
 	read_max_length = 0;
+	trim_position_max = 0;
 	read_length = 0;
 	reads_number = 0;
 	base_number = 0;
@@ -40,8 +41,8 @@ C_reads_pos_qual_stat::C_reads_pos_qual_stat(C_global_parameter &gp)
 {
 	for (int i = 0; i != READ_MAX_LEN; i++)
 	{
-		position_qual[i] = new uint64_t[gp.maxBaseQuality];
-		for (int j = 0; j != gp.maxBaseQuality; j++)
+		position_qual[i] = new uint64_t[gp.maxBaseQuality + 1];
+		for (int j = 0; j <= gp.maxBaseQuality; j++)
 		{
 			position_qual[i][j] = 0;
 		}
