@@ -56,6 +56,8 @@ def run(executable, directory, threads, reads1, reads2):
         with gzip.open(out / f"clean.{mate}.fastq.gz", "rt", encoding="ascii") as stream:
             assert sum(1 for _ in stream) == 8
     assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [137, 139]
+    for mate, expected in ((1, 150), (2, 149)):
+        assert last_position(out / f"Statistics_of_Trimming_Position_of_Reads_{mate}.txt") == expected
 
 
 def run_se(executable, directory, reads):
@@ -72,6 +74,7 @@ def run_se(executable, directory, reads):
     assert last_position(out / "Base_distributions_by_read_position_1.txt") == 150
     assert quality_count_at(out / "Base_quality_value_distribution_by_read_position_1.txt", 150, 40) == 1
     assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [137]
+    assert last_position(out / "Statistics_of_Trimming_Position_of_Reads_1.txt") == 150
 
 
 def run_all_filtered(executable, directory):

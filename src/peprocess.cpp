@@ -1258,7 +1258,8 @@ void *peProcess::stat_pe_fqs(PEstatOption opt, string dataType)
 		}
 		opt.stat1->gs.read_length = (*ix).sequence.size();
 		opt.stat1->gs.read_max_length = max(opt.stat1->gs.read_max_length, opt.stat1->gs.read_length);
-		opt.stat1->gs.trim_position_max = max(opt.stat1->gs.trim_position_max, static_cast<uint64_t>((*ix).raw_length));
+		opt.stat1->gs.trim_position_max = max(opt.stat1->gs.trim_position_max,
+			max(opt.stat1->gs.read_length, (*ix).raw_length > 0 ? static_cast<uint64_t>((*ix).raw_length) : uint64_t(0)));
 		opt.stat1->gs.base_number += opt.stat1->gs.read_length;
 	}
 	// check base quality setting whether ok
@@ -1477,7 +1478,8 @@ void *peProcess::stat_pe_fqs(PEstatOption opt, string dataType)
 		}
 		opt.stat2->gs.read_length = (*ix).sequence.size();
 		opt.stat2->gs.read_max_length = max(opt.stat2->gs.read_max_length, opt.stat2->gs.read_length);
-		opt.stat2->gs.trim_position_max = max(opt.stat2->gs.trim_position_max, static_cast<uint64_t>((*ix).raw_length));
+		opt.stat2->gs.trim_position_max = max(opt.stat2->gs.trim_position_max,
+			max(opt.stat2->gs.read_length, (*ix).raw_length > 0 ? static_cast<uint64_t>((*ix).raw_length) : uint64_t(0)));
 		opt.stat2->gs.base_number += opt.stat2->gs.read_length;
 	}
 	return &bq_check;
