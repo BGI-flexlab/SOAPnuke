@@ -185,6 +185,11 @@ void seProcess::print_stat()
 	char filter_r1_ratio[100];
 	char raw_r1[7][100];
 	char clean_r1[7][100];
+	for (int i = 0; i < 7; i++)
+	{
+		sprintf(raw_r1[i], "0.00");
+		sprintf(clean_r1[i], "0.00");
+	}
 	if (gv.raw1_stat.gs.reads_number != 0)
 	{
 		raw1_rl = (float)gv.raw1_stat.gs.base_number / gv.raw1_stat.gs.reads_number;

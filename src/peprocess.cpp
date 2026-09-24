@@ -328,6 +328,13 @@ void peProcess::print_stat()
 	char clean_r1[7][100];
 	char raw_r2[7][100];
 	char clean_r2[7][100];
+	for (int i = 0; i < 7; i++)
+	{
+		sprintf(raw_r1[i], "0.00");
+		sprintf(clean_r1[i], "0.00");
+		sprintf(raw_r2[i], "0.00");
+		sprintf(clean_r2[i], "0.00");
+	}
 	/*for(int i=0;i!=7;i++){
 		raw_r1[i]={0};
 		clean_r1[i]={0};

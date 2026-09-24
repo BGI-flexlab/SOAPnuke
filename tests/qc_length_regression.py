@@ -74,6 +74,25 @@ def run_se(executable, directory, reads):
     assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [137]
 
 
+def run_all_filtered(executable, directory):
+    case = directory / "all_filtered"
+    case.mkdir(parents=True, exist_ok=True)
+    input1, input2 = case / "r1.fastq", case / "r2.fastq"
+    records(input1, [(150, "N"), (146, "N")], 1)
+    records(input2, [(149, "N"), (147, "N")], 2)
+    out = case / "out"
+    out.mkdir()
+    command = [str(executable), "filter", "-1", str(input1), "-2", str(input2),
+               "-C", "clean.1.fastq.gz", "-D", "clean.2.fastq.gz", "-o", str(out),
+               "-T", "1", "-l", "5", "-q", "0.5", "-n", "0.05", "-4", "30",
+               "-c", str(pathlib.Path(__file__).parents[1] / "tests" / "phred33.conf")]
+    subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    report = (out / "Basic_Statistics_of_Sequencing_Quality.txt").read_text(encoding="ascii")
+    assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [296, 296]
+    assert "nan" not in report.lower()
+    assert "0 (0.00%)" in report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("executable", type=pathlib.Path)
@@ -84,6 +103,7 @@ def main():
     run(args.executable, args.scratch, 1, r1, r2)
     run(args.executable, args.scratch, 8, r1, r2)
     run_se(args.executable, args.scratch, r1)
+    run_all_filtered(args.executable, args.scratch)
 
 
 if __name__ == "__main__":

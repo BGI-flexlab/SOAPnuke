@@ -51,7 +51,7 @@ C_reads_pos_qual_stat::C_reads_pos_qual_stat(C_global_parameter &gp)
 
 C_reads_trim_stat::C_reads_trim_stat()
 {
-	for (int i = 0; i != READ_MAX_LEN; i++)
+	for (int i = 0; i <= READ_MAX_LEN; i++)
 	{
 		hlq[i] = 0;
 		ht[i] = 0;

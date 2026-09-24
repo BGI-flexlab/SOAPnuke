@@ -122,8 +122,8 @@ class C_reads_trim_stat
 {
 public:
 	C_reads_trim_stat();
-	uint64_t hlq[READ_MAX_LEN], ht[READ_MAX_LEN];
-	uint64_t ta[READ_MAX_LEN], tlq[READ_MAX_LEN], tt[READ_MAX_LEN];
+	uint64_t hlq[READ_MAX_LEN + 1], ht[READ_MAX_LEN + 1];
+	uint64_t ta[READ_MAX_LEN + 1], tlq[READ_MAX_LEN + 1], tt[READ_MAX_LEN + 1];
 };
 class C_fastq_file_stat
 {
