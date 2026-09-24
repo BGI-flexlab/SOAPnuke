@@ -34,6 +34,8 @@ int main()
 	raw1.ts.ta[1000] = 1;
 	raw2.bs.position_acgt_content[148][0] = 1;
 	raw2.qs.position_qual[148][40] = 1;
+	raw2.gs.trim_position_max = 149;
+	raw2.ts.ta[149] = 2;
 	clean2.bs.position_acgt_content[148][0] = 1;
 	clean2.qs.position_qual[148][40] = 1;
 	filters.filtered_bases1 = 137;
@@ -56,6 +58,20 @@ int main()
 	require(pe.gv.raw2_stat.qs.position_qual[148][40] == 2, "PE R2 terminal quality lost");
 	require(pe.gv.clean2_stat.qs.position_qual[148][40] == 1, "PE clean R2 terminal quality lost");
 	require(pe.gv.fs.filtered_bases1 == 137 && pe.gv.fs.filtered_bases2 == 139, "PE discarded bases lost");
+	peProcess reverse(gp);
+	reverse.update_stat(later1, later2, empty_filters, "raw");
+	reverse.update_stat(raw1, raw2, filters, "raw");
+	reverse.update_stat(empty1, empty2, empty_filters, "raw");
+	require(reverse.gv.raw1_stat.bs.position_acgt_content[149][0] == pe.gv.raw1_stat.bs.position_acgt_content[149][0], "PE R1 merge order changed terminal base");
+	require(reverse.gv.raw2_stat.qs.position_qual[148][40] == pe.gv.raw2_stat.qs.position_qual[148][40], "PE R2 merge order changed terminal quality");
+	require(reverse.gv.raw1_stat.gs.read_max_length == pe.gv.raw1_stat.gs.read_max_length &&
+		reverse.gv.raw2_stat.gs.read_max_length == pe.gv.raw2_stat.gs.read_max_length, "PE merge order changed mate maxima");
+	pe.update_stat(raw1, raw2, empty_filters, "trim");
+	pe.update_stat(empty1, empty2, empty_filters, "trim");
+	require(pe.gv.trim1_stat.gs.trim_position_max == 1000 && pe.gv.trim1_stat.ts.ta[1000] == 1,
+		"PE trim R1 original-coordinate position lost");
+	require(pe.gv.trim2_stat.gs.trim_position_max == 149 && pe.gv.trim2_stat.ts.ta[149] == 2,
+		"PE trim R2 original-coordinate position lost");
 
 	seProcess se(gp);
 	C_fastq_file_stat se_raw(gp), se_empty(gp);
@@ -70,5 +86,10 @@ int main()
 	require(se.gv.raw1_stat.gs.read_max_length == 150, "SE maximum lost");
 	require(se.gv.raw1_stat.qs.position_qual[149][40] == 1, "SE terminal quality lost");
 	require(se.gv.fs.filtered_bases1 == 137, "SE discarded bases lost");
+	se_raw.gs.trim_position_max = 150;
+	se_raw.ts.ta[150] = 1;
+	se.update_stat(se_raw, empty_filters, "trim");
+	require(se.gv.trim1_stat.gs.trim_position_max == 150 && se.gv.trim1_stat.ts.ta[150] == 1,
+		"SE trim original-coordinate position lost");
 	std::cout << "PE/SE worker merge PASS" << std::endl;
 }

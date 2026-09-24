@@ -983,6 +983,27 @@ void peProcess::update_stat(C_fastq_file_stat &fq1s_stat, C_fastq_file_stat &fq2
 					gv.trim2_stat.bs.position_acgt_content[i][j] += fq2s_stat.bs.position_acgt_content[i][j];
 			}
 		}
+		gv.trim1_stat.gs.trim_position_max = max(gv.trim1_stat.gs.trim_position_max, fq1s_stat.gs.trim_position_max);
+		gv.trim2_stat.gs.trim_position_max = max(gv.trim2_stat.gs.trim_position_max, fq2s_stat.gs.trim_position_max);
+		for (uint64_t i = 1; i <= max(fq1s_stat.gs.trim_position_max, fq2s_stat.gs.trim_position_max); i++)
+		{
+			if (i <= fq1s_stat.gs.trim_position_max)
+			{
+				gv.trim1_stat.ts.ht[i] += fq1s_stat.ts.ht[i];
+				gv.trim1_stat.ts.hlq[i] += fq1s_stat.ts.hlq[i];
+				gv.trim1_stat.ts.tt[i] += fq1s_stat.ts.tt[i];
+				gv.trim1_stat.ts.tlq[i] += fq1s_stat.ts.tlq[i];
+				gv.trim1_stat.ts.ta[i] += fq1s_stat.ts.ta[i];
+			}
+			if (i <= fq2s_stat.gs.trim_position_max)
+			{
+				gv.trim2_stat.ts.ht[i] += fq2s_stat.ts.ht[i];
+				gv.trim2_stat.ts.hlq[i] += fq2s_stat.ts.hlq[i];
+				gv.trim2_stat.ts.tt[i] += fq2s_stat.ts.tt[i];
+				gv.trim2_stat.ts.tlq[i] += fq2s_stat.ts.tlq[i];
+				gv.trim2_stat.ts.ta[i] += fq2s_stat.ts.ta[i];
+			}
+		}
 		for (uint64_t i = 0; i < max(fq1s_stat.gs.read_max_length, fq2s_stat.gs.read_max_length); i++)
 		{
 			for (uint64_t j = 1; j <= gp.maxBaseQuality; j++)
