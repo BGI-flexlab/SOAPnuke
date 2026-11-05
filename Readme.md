@@ -1,53 +1,82 @@
-SOAPnuke 2.1.10 includes corrections to large-dataset QC statistics and positional reports. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the changes and [BUILD.md](BUILD.md) for build and test instructions. The historical performance table below predates this maintenance release.
+# SOAPnuke 2.1.10
 
-## Introduction
+## SOAPnuke3 is available
 
-As a novel analysis tool developed for quality control and preprocessing of FASTQ and SAM/BAM data, SOAPnuke includes 5 modules for different usage scenarios, namely **filter**, **filterHts**, **filterStLFR**, **filtersRNA** and **filterMeta**. 
+[SOAPnuke3](https://github.com/BGI-flexlab/SOAPnuke3) is the new Rust-based generation of SOAPnuke. The WGS benchmark below compares its preprocessing performance and downstream variant-calling results with five other tools. See the [SOAPnuke3 repository](https://github.com/BGI-flexlab/SOAPnuke3) for installation and the [migration guide](https://github.com/BGI-flexlab/SOAPnuke3/blob/main/docs/MIGRATION.md) when updating existing workflows.
 
-**filter**: Preprocess FASTQ files, include trimming (adapter, low quality end and etc.) if set, discarding (adapter, low quality, high N base ratio and etc.) and generating statistic report.
+### HG002 whole-genome benchmark
 
-**filterHts**: Preprocess BAM/CRAM files. The process procedure remains the same as filter module. 
+We compared six tools on the complete **430,952,721-pair HG002 WGS dataset** (58.144 GB of compressed input, approximately 41.6× nominal depth), with three preprocessing runs at each of 8, 16 and 32 allocated physical cores.
 
-(Note: Input BAM/CRAM files should be sorted by readID when it contains Paired-End data.)
+At 32 cores, SOAPnuke 3.0.0 completed in **6.27 minutes**, compared with **8.46 minutes for fastp 1.4.0**: **25.8% less elapsed time**. Median peak RSS was **0.225 GiB**, compared with **0.533 GiB** for fastp. These are results for this dataset and the explicit profiles below.
 
-**filterStLFR**: Preprocess stLFR FASTQ files, added with a barcode-detection step at the beginning, and support FASTQ files list as input. 
+![Six-tool HG002 preprocessing throughput, peak memory and effective CPU use across 8, 16 and 32 allocated cores](docs/benchmarks/hg002-wgs-20261105/figures/preprocessing_scaling.svg)
 
-**filtersRNA**: Preprocess sRNA FASTQ files. Since it is still under testing, please inform us if you encounter any bug.
+Lines show three-run medians; faint points show individual observations. Throughput uses **compressed-input MB/s**. Memory uses a logarithmic axis; CPU is measured effective cores, not requested threads.
 
-**filterMeta**: Preprocess Meta FASTQ files. Since it is still under testing, please inform us if you encounter any bug.
+#### Preprocessing at 32 cores
 
+| Tool | Wall time (s) | CPU (%) | Peak RSS (GiB) | Input (MB/s) | Retained pairs |
+| --- | --- | --- | --- | --- | --- |
+| SOAPnuke 3.0.0 | 376.49 | 1,223.0 | 0.225 | 154.44 | 430,883,998 |
+| SOAPnuke 2.1.10 | 1,201.45 | 3,135.4 | 8.530 | 48.39 | 430,883,993 |
+| SOAPnuke 1.6.5 | 11,833.00 | 234.1 | 0.647 | 4.91 | 430,883,993 |
+| fastp 1.4.0 | 507.37 | 1,157.6 | 0.533 | 114.60 | 430,889,028 |
+| Trimmomatic 0.41 | 15,475.00 | 161.5 | 9.749 | 3.76 | 430,889,593 |
+| Cutadapt 5.2 | 751.98 | 806.4 | 0.081 | 77.32 | 429,492,691 |
 
-## PERFORMANCE
+CPU 100% represents one effective core. Each metric is its own three-run median. See [all 18 cells and ranges](docs/benchmarks/hg002-wgs-20261105/RESULTS.md) and [all 54 observations](docs/benchmarks/hg002-wgs-20261105/data/preprocessing_54_observations.tsv).
 
-SOAPnuke 2.X version shows an excellent performance compared with 1.X version. An great acceleration has been accomplished by refactoring the whole framework, optimizing multithreading and IO.
+SOAPnuke3, fastp, Trimmomatic and Cutadapt used gzip level 4; v1/v2 retained their historical native compression settings. Trimmomatic and Cutadapt performed quality-end trimming, while the SOAPnuke and fastp profiles used read filtering. Exact parameters and boundary differences are in the [methods](docs/benchmarks/hg002-wgs-20261105/METHODS.md).
 
-This table presents a benchmark result on 628M Paired-End 150bp reads. As thread number increases, user time obviously decreases.
+#### Downstream variant-calling accuracy
 
-|Software | ThreadNum | RunTime(min) | MaxMem(MB)|Parameter|
-| :-----| ----: | :----: | :----: | :----: |
-| SOAPnuke | 16| 35.7 |2270 | filter module
-| SOAPnuke | 8 | 48.4 |881 | filter module
-| SOAPnuke | 4 | 72.1 |275 | filter module
-| fastp | 8 | 62.0 |1004 |-A -w 8|
+Retained paired reads entered a common BWA-MEM2 → GATK duplicate marking/BQSR → HaplotypeCaller → hard-filtering workflow. SNP and INDEL calls were evaluated with hap.py/RTG vcfeval against **GIAB HG002 GRCh38 v4.2.1** in the same confident regions.
 
+| Tool | SNP precision (%) | SNP recall (%) | SNP F1 (%) | INDEL precision (%) | INDEL recall (%) | INDEL F1 (%) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cutadapt 5.2 | 99.6849 | 98.0568 | 98.8641 | 99.4418 | 99.0469 | 99.2440 |
+| SOAPnuke 3.0.0 | 99.6876 | 98.0504 | 98.8622 | 99.4573 | 99.0279 | 99.2422 |
+| SOAPnuke 1.6.5 | 99.6883 | 98.0510 | 98.8629 | 99.4559 | 99.0273 | 99.2411 |
+| SOAPnuke 2.1.10 | 99.6875 | 98.0505 | 98.8622 | 99.4568 | 99.0277 | 99.2418 |
+| fastp 1.4.0 | 99.6880 | 98.0505 | 98.8625 | 99.4562 | 99.0277 | 99.2415 |
+| Trimmomatic 0.41 | 99.6879 | 98.0485 | 98.8614 | 99.4559 | 99.0300 | 99.2425 |
+
+These results show closely similar observed calling accuracy on this sample. The differences are small and describe this single sample. [Download the accuracy table as SVG](docs/benchmarks/hg002-wgs-20261105/figures/variant_accuracy_table.svg). Formal SOAPnuke 3.0.0 and fastp 1.4.0 calling results were reused after both retained input mates were confirmed byte-identical to the already analyzed files.
+
+All measurements used a shared dual-socket Xeon Gold 6442Y host and Lustre storage. CPU placement and measurement dates differ across campaign stages; cores were not exclusively reserved. See the [complete methods, commands and provenance](docs/benchmarks/hg002-wgs-20261105/METHODS.md) for the scope and reproducibility details.
+
+## About SOAPnuke 2.1.10
+
+SOAPnuke 2.1.10 is a maintenance release of the v2 C++ implementation. It fixes large-count QC percentiles, positional-statistics aggregation and discarded-base reporting while preserving the existing filtering policy. See [release notes](RELEASE_NOTES.md) and [build instructions](BUILD.md).
+
+### Modules
+
+| Module | Purpose |
+| --- | --- |
+| `filter` | Trim/filter single-end or paired-end FASTQ and produce QC statistics. |
+| `filterHts` | Process BAM/CRAM; enable optional HTSlib support when building. Paired inputs must be sorted by read ID. |
+| `filterStLFR` | Process StLFR FASTQ with barcode detection and list input. |
+| `filtersRNA` | Small-RNA preprocessing. |
+| `filterMeta` | Metagenomic-read preprocessing. |
+
+The WGS results above cover ordinary paired-end filtering, not the specialist modules. V3 interfaces and supported workflows differ; this maintenance release retains the v2 modules.
 
 ## Getting started
 #### Requirements
-    gcc: 4.7 or higher
-    zlib: 1.2.3.5 or higher
-    htslib: 1.9 or higher
-    pthread library
+
+GNU Make, a C++11 compiler, zlib development headers and pthreads. HTSlib is needed only when enabling `USEHTS=true`; the default build keeps HTS support disabled. See [BUILD.md](BUILD.md).
 
 #### Install
-    git clone https://github.com/BGI-flexlab/SOAPnuke.git
-    cd SOAPnuke
-     
-    // Considering rarely been used and complex compile dependency, we turn off filterHts module by default.
-    // If you want to use filterHts module, please set USEHTS true in Makefile like this:
-    // USEHTS=true
-     
-    make
 
+```bash
+git clone https://github.com/BGI-flexlab/SOAPnuke.git
+cd SOAPnuke
+make
+./SOAPnuke -v
+```
+
+For BAM/CRAM support, install HTSlib and set `USEHTS=true` in the Makefile before building. The default is `USEHTS=false`.
 
 #### QuickStart
 
@@ -69,7 +98,7 @@ All usages start with executable file **SOAPnuke**, and different modules are in
 
     #filterStLFR:
 
-    filterStLFR -1 fq1.list -2 fq2.list -C clean1.gz -D clean2.gz -o result -T 8 -c config
+    SOAPnuke filterStLFR -1 fq1.list -2 fq2.list -C clean1.gz -D clean2.gz -o result -T 8 -c config
 ```
 
 #### Detailed QC steps
@@ -373,7 +402,7 @@ the maximum mismatch ratio when find overlap between PE reads(depend on -O) [0.1
 
 - patch
 
-reads number of a patch processed [400000]
+Reads processed per worker batch. When omitted, ordinary FASTQ processing uses `2500 × threads`; an explicit `patch` value overrides this default.
 
 - qualSys
 
