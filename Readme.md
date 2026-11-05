@@ -1,4 +1,4 @@
-
+SOAPnuke 2.1.10 includes corrections to large-dataset QC statistics and positional reports. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the changes and [BUILD.md](BUILD.md) for build and test instructions. The historical performance table below predates this maintenance release.
 
 ## Introduction
 

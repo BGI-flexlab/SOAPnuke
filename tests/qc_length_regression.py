@@ -3,6 +3,7 @@
 
 import argparse
 import gzip
+import json
 import pathlib
 import subprocess
 
@@ -47,7 +48,8 @@ def run(executable, directory, threads, reads1, reads2):
                "-C", "clean.1.fastq.gz", "-D", "clean.2.fastq.gz", "-o", str(out),
                "-T", str(threads), "-l", "5", "-q", "0.5", "-n", "0.05", "-4", "30",
                "-c", str(pathlib.Path(__file__).parents[1] / "tests" / "phred33.conf")]
-    subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    completed = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    (case / "command.json").write_text(json.dumps({"argv": command, "exit_code": completed.returncode}, indent=2))
     for mate, reads in ((1, reads1), (2, reads2)):
         maximum = max(length for length, _ in reads)
         assert last_position(out / f"Base_distributions_by_read_position_{mate}.txt") == maximum
@@ -60,17 +62,18 @@ def run(executable, directory, threads, reads1, reads2):
         assert last_position(out / f"Statistics_of_Trimming_Position_of_Reads_{mate}.txt") == expected
 
 
-def run_se(executable, directory, reads):
-    case = directory / "se"
+def run_se(executable, directory, reads, threads):
+    case = directory / f"se_t{threads}"
     case.mkdir(parents=True, exist_ok=True)
     input1 = case / "r1.fastq"
     records(input1, reads, 1)
     out = case / "out"
     out.mkdir()
     command = [str(executable), "filter", "-1", str(input1), "-C", "clean.fastq.gz",
-               "-o", str(out), "-T", "1", "-l", "5", "-q", "0.5", "-n", "0.05",
+               "-o", str(out), "-T", str(threads), "-l", "5", "-q", "0.5", "-n", "0.05",
                "-4", "30", "-c", str(pathlib.Path(__file__).parents[1] / "tests" / "phred33.conf")]
-    subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    completed = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    (case / "command.json").write_text(json.dumps({"argv": command, "exit_code": completed.returncode}, indent=2))
     assert last_position(out / "Base_distributions_by_read_position_1.txt") == 150
     assert quality_count_at(out / "Base_quality_value_distribution_by_read_position_1.txt", 150, 40) == 1
     assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [137]
@@ -89,7 +92,8 @@ def run_all_filtered(executable, directory):
                "-C", "clean.1.fastq.gz", "-D", "clean.2.fastq.gz", "-o", str(out),
                "-T", "1", "-l", "5", "-q", "0.5", "-n", "0.05", "-4", "30",
                "-c", str(pathlib.Path(__file__).parents[1] / "tests" / "phred33.conf")]
-    subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    completed = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    (case / "command.json").write_text(json.dumps({"argv": command, "exit_code": completed.returncode}, indent=2))
     report = (out / "Basic_Statistics_of_Sequencing_Quality.txt").read_text(encoding="ascii")
     assert filtered_bases(out / "Basic_Statistics_of_Sequencing_Quality.txt") == [296, 296]
     assert "nan" not in report.lower()
@@ -105,7 +109,8 @@ def main():
     r2 = [(149, "A"), (147, "A"), (139, "N")]
     run(args.executable, args.scratch, 1, r1, r2)
     run(args.executable, args.scratch, 8, r1, r2)
-    run_se(args.executable, args.scratch, r1)
+    run_se(args.executable, args.scratch, r1, 1)
+    run_se(args.executable, args.scratch, r1, 8)
     run_all_filtered(args.executable, args.scratch)
 
 

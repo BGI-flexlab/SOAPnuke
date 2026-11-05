@@ -12,10 +12,10 @@ using namespace ::std;
 #define PACKAGEVERSION "2.1"
 #endif
 #ifndef MINORVERSION
-#define MINORVERSION "9"
+#define MINORVERSION "10"
 #endif
 #ifndef VERSION_SUFFIX
-#define VERSION_SUFFIX "+percentile-fix+qc-length-fix"
+#define VERSION_SUFFIX ""
 #endif
 void check_module(int argc, char *argv[]);
 int global_parameter_initial(int argc, char *argv[], C_global_parameter &gp);
